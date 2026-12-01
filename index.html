@@ -351,6 +351,19 @@
     @media screen and (min-width: 1080px) and (max-height: 780px) { .a4-sheet { zoom: 0.56; } }
     @media screen and (min-width: 1080px) and (max-height: 660px) { .a4-sheet { zoom: 0.47; } }
   </style>
+  <style>
+    /* 見かた切り替え（一覧表示・印刷時の縮小リセット。画面表示の補助のみ） */
+    @media screen {
+      body.view-grid #workbook-container { display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; }
+      body.view-grid .a4-sheet { margin: 8px; }
+    }
+    @media screen and (min-width: 1080px) {
+      #view-bar, #zoom-bar { flex-wrap: wrap; overflow-x: visible; }
+    }
+    @media print {
+      .a4-sheet { zoom: 1 !important; }
+    }
+  </style>
 </head>
 <body class="hide-inline-ans">
 
@@ -419,6 +432,23 @@
             A4で印刷 / PDF保存
           </button>
         </div>
+      </div>
+
+      <!-- 見かた切り替え -->
+      <div class="mt-1.5 pt-1.5 border-t border-slate-800 flex items-center gap-1 overflow-x-auto pb-0.5 text-[11px]" id="view-bar">
+        <span class="text-slate-300 font-bold px-1 shrink-0">見かた</span>
+        <button class="view-btn shrink-0 px-2 py-1 rounded bg-amber-400 text-slate-950 font-bold cursor-pointer" data-view="fit">1枚全体</button>
+        <button class="view-btn shrink-0 px-2 py-1 rounded bg-slate-800 text-slate-200 cursor-pointer" data-view="wide">横いっぱい</button>
+        <button class="view-btn shrink-0 px-2 py-1 rounded bg-slate-800 text-slate-200 cursor-pointer" data-view="grid">一覧</button>
+      </div>
+
+      <!-- 大きさ調整 -->
+      <div class="mt-1.5 pt-1.5 border-t border-slate-800 flex items-center gap-1 pb-0.5 text-[11px]" id="zoom-bar">
+        <span class="text-slate-300 font-bold px-1 shrink-0">大きさ</span>
+        <button class="zoom-btn shrink-0 px-2.5 py-1 rounded bg-slate-800 text-slate-200 cursor-pointer font-bold" data-zoom="out">−</button>
+        <button class="shrink-0 px-2 py-1 rounded bg-slate-800 text-slate-200 cursor-pointer" id="zoom-label">自動</button>
+        <button class="zoom-btn shrink-0 px-2.5 py-1 rounded bg-slate-800 text-slate-200 cursor-pointer font-bold" data-zoom="in">＋</button>
+        <span class="text-slate-400 shrink-0">％を押すと自動にもどる</span>
       </div>
 
       <!-- クイックフィルターボタン -->
@@ -2810,6 +2840,111 @@
         e.target.value = '';
       });
     });
+  </script>
+  <script>
+    // 見かた切り替え・大きさ調整（画面表示のみ。印刷と問題生成には影響しない）
+    (function () {
+      var VIEW_KEY = 'matomeTest6.view.v1';
+      var SHEET_W = 210 * 96 / 25.4;
+      var mode = 'fit';
+      var manual = null;
+      try {
+        var saved = localStorage.getItem(VIEW_KEY);
+        if (saved) {
+          var st = JSON.parse(saved);
+          if (st && typeof st === 'object') {
+            mode = st.m || 'fit';
+            manual = (typeof st.z === 'number') ? st.z : null;
+          } else if (typeof saved === 'string') {
+            mode = saved.replace(/"/g, '');
+          }
+        }
+      } catch (e) {}
+      if (['fit', 'wide', 'grid'].indexOf(mode) < 0) mode = 'fit';
+
+      function save() {
+        try { localStorage.setItem(VIEW_KEY, JSON.stringify({ m: mode, z: manual })); } catch (e) {}
+      }
+      function contentWidth() {
+        var w = window.innerWidth;
+        if (w >= 1080) w -= 248;
+        return Math.max(w - 16, 200);
+      }
+      function baseZoom() {
+        if (mode === 'wide') return Math.min(contentWidth() / SHEET_W, 2);
+        if (mode === 'grid') {
+          var cols = window.innerWidth >= 1080 ? 4 : 2;
+          return Math.min((contentWidth() / cols - 16) / SHEET_W, 1);
+        }
+        return null;
+      }
+      function effectiveZoom() {
+        var sheets = document.querySelectorAll('.a4-sheet');
+        for (var i = 0; i < sheets.length; i++) {
+          var r = sheets[i].getBoundingClientRect();
+          if (r.width > 0) return r.width / SHEET_W;
+        }
+        return manual || baseZoom() || 1;
+      }
+      function applyView() {
+        document.body.classList.toggle('view-grid', mode === 'grid');
+        var z = (manual !== null) ? manual : baseZoom();
+        document.querySelectorAll('.a4-sheet').forEach(function (sh) {
+          if (z === null) sh.style.removeProperty('zoom');
+          else sh.style.zoom = String(z);
+        });
+        document.querySelectorAll('.view-btn').forEach(function (b) {
+          var on = b.getAttribute('data-view') === mode;
+          b.classList.toggle('bg-amber-400', on);
+          b.classList.toggle('text-slate-950', on);
+          b.classList.toggle('font-bold', on);
+          b.classList.toggle('bg-slate-800', !on);
+          b.classList.toggle('text-slate-200', !on);
+        });
+        var label = document.getElementById('zoom-label');
+        if (label) label.textContent = (manual === null) ? '自動' : Math.round(manual * 100) + '%';
+      }
+      function setMode(m) {
+        mode = m;
+        manual = null;
+        save();
+        applyView();
+      }
+      function stepZoom(dir) {
+        var base = (manual !== null) ? manual : effectiveZoom();
+        manual = Math.round((base + dir * 0.1) * 10) / 10;
+        if (manual < 0.3) manual = 0.3;
+        if (manual > 2) manual = 2;
+        save();
+        applyView();
+      }
+      document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('.view-btn').forEach(function (b) {
+          b.addEventListener('click', function () { setMode(b.getAttribute('data-view')); });
+        });
+        document.querySelectorAll('.zoom-btn').forEach(function (b) {
+          b.addEventListener('click', function () {
+            stepZoom(b.getAttribute('data-zoom') === 'in' ? 1 : -1);
+          });
+        });
+        var label = document.getElementById('zoom-label');
+        if (label) label.addEventListener('click', function () {
+          manual = null;
+          save();
+          applyView();
+        });
+        applyView();
+        var container = document.getElementById('workbook-container');
+        if (container && window.MutationObserver) {
+          new MutationObserver(function () { applyView(); }).observe(container, { childList: true });
+        }
+        var t;
+        window.addEventListener('resize', function () {
+          clearTimeout(t);
+          t = setTimeout(applyView, 150);
+        });
+      });
+    })();
   </script>
 </body>
 </html>
