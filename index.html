@@ -326,6 +326,31 @@
     #btn-regen-ok { background: #059669; color: #ffffff; }
     @media print { #regen-modal { display: none !important; } }
   </style>
+  <style>
+    /* PC表示：操作バーを右サイドバー化し、シートを画面の高さに合わせて縮小（画面表示のみ。印刷と問題生成には影響しない） */
+    @media screen and (min-width: 1080px) {
+      body { padding-right: 248px; }
+      header.no-print {
+        position: fixed; top: 0; right: 0; left: auto;
+        width: 248px; height: 100vh; overflow-y: auto;
+        border-bottom: none; border-left: 2px solid #334155;
+        box-shadow: -2px 0 10px rgba(15, 23, 42, 0.28);
+      }
+      header .max-w-7xl { max-width: none; margin: 0; padding: 14px 12px; }
+      header .max-w-7xl > .flex { flex-direction: column; align-items: stretch; gap: 12px; }
+      header .max-w-7xl > .flex > .flex { flex-direction: column; align-items: stretch; }
+      header .max-w-7xl > .flex > .flex > * { width: 100%; }
+      header .max-w-7xl > .flex > div:first-child .flex { flex-wrap: wrap; }
+      #filter-bar { flex-wrap: wrap; overflow-x: visible; }
+      .a4-sheet { scroll-margin-top: 14px; }
+      #toast { right: 264px; }
+    }
+    @media screen and (min-width: 1080px) and (max-height: 1160px) { .a4-sheet { zoom: 0.86; } }
+    @media screen and (min-width: 1080px) and (max-height: 1020px) { .a4-sheet { zoom: 0.76; } }
+    @media screen and (min-width: 1080px) and (max-height: 900px) { .a4-sheet { zoom: 0.66; } }
+    @media screen and (min-width: 1080px) and (max-height: 780px) { .a4-sheet { zoom: 0.56; } }
+    @media screen and (min-width: 1080px) and (max-height: 660px) { .a4-sheet { zoom: 0.47; } }
+  </style>
 </head>
 <body class="hide-inline-ans">
 
